@@ -115,6 +115,10 @@ async function showHome(p) {
   const total = exam ? exam.topics.reduce((sum, t) => sum + t.questions.length, 0) : 0;
   const nTopics = exam ? exam.topics.length : 0;
   const seenTotal = exam ? exam.topics.reduce((sum, t) => sum + topicStats(t).seen, 0) : 0;
+  // Специальность без загруженных вопросов: показываем только подсказку.
+  const empty = total === 0;
+  $('empty-note').hidden = !empty;
+  for (const id of ['stats', 'exam-card', 'search-open', 'topics-label', 'home-actions']) $(id).hidden = empty;
   $('stats').textContent =
     `${total} ${plural(total, ['вопрос', 'вопроса', 'вопросов'])} · ${nTopics} ${plural(nTopics, ['тема', 'темы', 'тем'])}` +
     (seenTotal ? ` · пройдено ${seenTotal}` : '');
@@ -138,10 +142,13 @@ async function showHome(p) {
       <input type="checkbox" value="${t.id}" ${chosen.includes(t.id) ? 'checked' : ''} aria-label="${esc(t.title)}">
     </label>`;
   }).join('');
-  $('review').textContent = mistakes.length ? `Ошибки · ${mistakes.length}` : 'Ошибки';
-  $('review').disabled = mistakes.length === 0;
-  $('flags-link').hidden = flags.length === 0;
-  $('flags-link').textContent = `Отмеченные вопросы · ${flags.length}`;
+  // Ошибки и отметки хранятся общим списком для всех специальностей — считаем только текущие.
+  const myMistakes = mistakes.filter(findQuestion).length;
+  const myFlags = flags.filter(findQuestion).length;
+  $('review').textContent = myMistakes ? `Ошибки · ${myMistakes}` : 'Ошибки';
+  $('review').disabled = myMistakes === 0;
+  $('flags-link').hidden = myFlags === 0;
+  $('flags-link').textContent = `Отмеченные вопросы · ${myFlags}`;
   updateStudyButton();
   show('home');
 }
@@ -564,7 +571,8 @@ function showResult() {
 }
 
 async function start() {
-  content = await (await fetch('data/content.json')).json();
+  // no-cache: всегда сверяться с сайтом, чтобы новые вопросы появлялись сразу после обновления.
+  content = await (await fetch('data/content.json', { cache: 'no-cache' })).json();
 
   fillSelect($('specialty'), content.specialties, 'Выбери специальность');
   $('specialty').onchange = () => {
@@ -654,7 +662,10 @@ async function start() {
   progress = JSON.parse((await storage.get('progress')) || '{}');
   flags = JSON.parse((await storage.get('flags')) || '[]');
   const saved = await storage.get('profile');
-  if (saved) showHome(JSON.parse(saved));
+  const p = saved && JSON.parse(saved);
+  const spec = p && content.specialties.find((s) => s.id === p.specialty);
+  // Профиль ссылается на специальность или экзамен, которых нет в файле, — просим выбрать заново.
+  if (spec && spec.exams.some((e) => e.id === p.exam)) showHome(p);
   else show('register');
 }
 

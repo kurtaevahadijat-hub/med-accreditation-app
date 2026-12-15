@@ -269,7 +269,9 @@
     <h1 id="exam-title"></h1>
     <p class="stats mono" id="stats"></p>
 
-    <div class="exam-card">
+    <p class="lead" id="empty-note" hidden>Вопросы для этой специальности ещё не загружены. Пока можно выбрать другую специальность в профиле</p>
+
+    <div class="exam-card" id="exam-card">
       <div>
         <b>Пробная аккредитация</b>
         <p class="hint">60 вопросов из всех тем · 60 минут · ответы видны только в конце</p>
@@ -282,14 +284,14 @@
       Поиск по вопросам
     </button>
 
-    <div class="section-label"><span>Темы</span><span id="chosen-count"></span></div>
+    <div class="section-label" id="topics-label"><span>Темы</span><span id="chosen-count"></span></div>
     <div id="topics"></div>
     <div class="links">
       <button id="edit" class="link">Изменить профиль</button>
       <button id="flags-link" class="link" hidden></button>
     </div>
 
-    <div class="actions">
+    <div class="actions" id="home-actions">
       <button id="quiz-from-home" class="btn primary" disabled>Пройти тест</button>
       <div class="row">
         <button id="study" class="btn secondary" disabled>Теория</button>
