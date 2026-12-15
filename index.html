@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Аккредитация: подготовка</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* Палитра: лунный камень (тёплый серый), чёрный, небесно-голубой */
+    :root {
+      --bg: #ece9e5; --card: #f7f5f2; --raised: #e2ded9;
+      --text: #121212; --text-2: #4a4541; --muted: #6b655f;
+      --line: rgba(18, 18, 18, 0.09);
+      --ink: #121212; --on-ink: #f7f5f2;
+      --sky: #87ceeb; --sky-ink: #1f6e99;
+      --pos: #16a34a; --pos-bg: rgba(22, 163, 74, 0.1);
+      --neg: #dc2626; --neg-bg: rgba(220, 38, 38, 0.08);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      color-scheme: light;
+    }
+    [data-theme="dark"] {
+      --bg: #0b0b0c; --card: #161616; --raised: #232221;
+      --text: #edebe8; --text-2: #b5afa8; --muted: #8c867f;
+      --line: rgba(237, 235, 232, 0.08);
+      --ink: #edebe8; --on-ink: #0b0b0c;
+      --sky: #87ceeb; --sky-ink: #87ceeb;
+      --pos: #4cc38a; --pos-bg: rgba(76, 195, 138, 0.12);
+      --neg: #e5484d; --neg-bg: rgba(229, 72, 77, 0.12);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 20px 16px 0;
+      font: 400 15px/22px "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+      background: var(--bg); color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    section, form { max-width: 560px; margin: 0 auto; padding-bottom: 24px; }
+    [hidden] { display: none !important; }
+
+    h1 { font-size: 24px; line-height: 30px; font-weight: 500; margin: 0; }
+    h2 { font-size: 15px; line-height: 22px; font-weight: 500; margin: 32px 0 12px; display: flex; gap: 12px; }
+    .meta { font-size: 13px; line-height: 20px; color: var(--muted); margin: 0 0 4px; }
+    .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .lead { color: var(--text-2); margin: 8px 0 0; }
+    .hint { color: var(--muted); font-size: 14px; line-height: 20px; }
+
+    /* Кнопки */
+    button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .btn {
+      display: block; width: 100%; height: 48px; padding: 0 16px;
+      border-radius: 10px; border: 1px solid transparent;
+      font-weight: 500; font-size: 15px;
+      transition: background-color 150ms var(--ease), opacity 150ms var(--ease), transform 120ms var(--ease);
+    }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.4; cursor: default; }
+    .primary { background: var(--ink); color: var(--on-ink); }
+    .secondary { background: var(--card); color: var(--text); border-color: var(--line); }
+    .link {
+      background: none; border: none; padding: 8px 0; height: auto; width: auto;
+      color: var(--sky-ink); font-weight: 500;
+    }
+    button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid var(--sky); outline-offset: 2px;
+    }
+
+    /* Регистрация */
+    .field { margin-top: 20px; }
+    .field label { display: block; font-size: 13px; line-height: 20px; color: var(--text-2); margin-bottom: 8px; font-weight: 500; }
+    .select { position: relative; }
+    .select::after {
+      content: ""; position: absolute; right: 18px; top: 18px; width: 7px; height: 7px;
+      border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+      transform: rotate(45deg); pointer-events: none;
+    }
+    select {
+      appearance: none; -webkit-appearance: none; width: 100%; height: 48px; padding: 0 40px 0 16px;
+      font: inherit; color: var(--text); background: var(--card);
+      border: 1px solid var(--line); border-radius: 10px;
+    }
+    #register .btn { margin-top: 32px; }
+
+    /* Главная */
+    .stats { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+    .section-label {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin: 32px 0 8px; font-size: 13px; line-height: 20px; color: var(--text-2); font-weight: 500;
+    }
+    .section-label span:last-child { color: var(--muted); font-weight: 400; }
+    .topic {
+      display: flex; align-items: center; gap: 12px;
+      min-height: 56px; padding: 12px 16px; margin-bottom: 4px;
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      cursor: pointer; transition: border-color 150ms var(--ease);
+    }
+    .topic:has(input:checked) { border-color: var(--sky); box-shadow: inset 0 0 0 1px var(--sky); }
+    .topic .num { width: 20px; flex-shrink: 0; font-size: 13px; color: var(--muted); }
+    .topic .title { flex: 1; line-height: 20px; }
+    .topic .errors { flex-shrink: 0; font-size: 12px; color: var(--neg); }
+    .topic input {
+      appearance: none; -webkit-appearance: none; flex-shrink: 0; margin: 0;
+      width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--muted);
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+    .topic input:checked {
+      background: var(--sky) center / 14px no-repeat
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0b0c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+      border-color: var(--sky);
+    }
+    .actions {
+      position: sticky; bottom: 0; margin: 16px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      background: var(--bg); border-top: 1px solid var(--line);
+    }
+    .actions .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    #home { padding-bottom: 0; }
+    #edit { margin-top: 4px; }
+
+    /* Теория */
+    .card {
+      padding: 16px; margin-bottom: 8px; border-radius: 12px;
+      background: var(--card); border: 1px solid var(--line);
+    }
+    .card b { display: block; font-weight: 600; margin-bottom: 4px; }
+    .card p { margin: 0; }
+    .card small { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+    #theory .btn.primary { margin-top: 32px; }
+
+    /* Тест: «тест-полоска» из 10 делений */
+    .quiz-top { display: flex; justify-content: space-between; align-items: center; }
+    .quiz-top .mono { font-size: 13px; color: var(--muted); }
+    .strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: 12px 0 24px; }
+    .strip i { height: 6px; border-radius: 3px; background: var(--raised); transition: background-color 300ms var(--ease); }
+    .strip i.now { background: var(--sky); }
+    .strip i.ok { background: var(--pos); }
+    .strip i.bad { background: var(--neg); }
+    .question { font-size: 17px; line-height: 24px; font-weight: 500; margin: 0 0 20px; }
+    .option {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      width: 100%; min-height: 56px; padding: 14px 16px; margin-bottom: 8px;
+      text-align: left; color: var(--text); background: var(--card);
+      border: 1px solid var(--line); border-radius: 12px;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease);
+    }
+    .option:active:not(:disabled) { transform: scale(0.98); }
+    .option:disabled { cursor: default; }
+    .option.right { border-color: var(--pos); background: var(--pos-bg); }
+    .option.wrong { border-color: var(--neg); background: var(--neg-bg); }
+    .option svg { flex-shrink: 0; width: 18px; height: 18px; }
+    .option.right svg { color: var(--pos); }
+    .option.wrong svg { color: var(--neg); }
+    #next { margin-top: 16px; }
+
+    /* Результат */
+    .score { margin: 32px 0 4px; font-size: 64px; line-height: 64px; font-weight: 500; letter-spacing: -0.03em; }
+    .score span { color: var(--muted); font-size: 32px; letter-spacing: 0; }
+    #result .strip { margin: 24px 0 16px; }
+    #result .strip i { height: 12px; border-radius: 4px; }
+    #result .btn { margin-top: 8px; }
+    #result .btn.primary { margin-top: 32px; }
+  </style>
+</head>
+<body>
+
+  <!-- Экран 1: регистрация -->
+  <form id="register" hidden>
+    <h1>Профиль</h1>
+    <p class="lead">Заполняется один раз, потом можно изменить</p>
+
+    <div class="field">
+      <label for="specialty">Специальность</label>
+      <div class="select"><select id="specialty" required></select></div>
+    </div>
+    <div class="field">
+      <label for="exam">Экзамен</label>
+      <div class="select"><select id="exam" required></select></div>
+    </div>
+    <div class="field">
+      <label for="course">Курс</label>
+      <div class="select"><select id="course" required><option value="">Выбери курс</option></select></div>
+    </div>
+
+    <button type="submit" class="btn primary">Сохранить</button>
+  </form>
+
+  <!-- Экран 2: главная — выбор тем -->
+  <section id="home" hidden>
+    <p class="meta" id="summary"></p>
+    <h1 id="exam-title"></h1>
+    <p class="stats mono" id="stats"></p>
+
+    <div class="section-label"><span>Темы</span><span id="chosen-count"></span></div>
+    <div id="topics"></div>
+    <button id="edit" class="link">Изменить профиль</button>
+
+    <div class="actions">
+      <button id="quiz-from-home" class="btn primary" disabled>Пройти тест</button>
+      <div class="row">
+        <button id="study" class="btn secondary" disabled>Теория</button>
+        <button id="review" class="btn secondary" disabled>Ошибки</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Экран 3: теория по выбранным темам -->
+  <section id="theory" hidden>
+    <button id="back" class="link">← К темам</button>
+    <h1>Теория</h1>
+    <div id="definitions"></div>
+    <button id="to-tests" class="btn primary">Перейти к тесту</button>
+  </section>
+
+  <!-- Экран 4: тест -->
+  <section id="quiz" hidden>
+    <div class="quiz-top">
+      <button id="quit" class="link">← Закончить</button>
+      <span class="mono" id="progress"></span>
+    </div>
+    <div class="strip" id="quiz-strip"></div>
+    <p class="question" id="question"></p>
+    <div id="options"></div>
+    <button id="next" class="btn primary" hidden>Дальше</button>
+  </section>
+
+  <!-- Экран 5: результат теста -->
+  <section id="result" hidden>
+    <p class="meta" id="result-kind"></p>
+    <h1>Результат</h1>
+    <p class="score mono" id="score"></p>
+    <p class="hint" id="score-label"></p>
+    <div class="strip" id="result-strip"></div>
+    <p class="hint" id="result-note"></p>
+    <button id="again" class="btn primary">Ещё тест</button>
+    <button id="result-home" class="btn secondary">К темам</button>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
