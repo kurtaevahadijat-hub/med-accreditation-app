@@ -39,6 +39,9 @@ let currentExam;
 let mistakes = []; // id вопросов, на которые ответили неверно (для работы над ошибками)
 let test;          // текущий тест: вопросы, номер текущего, сколько верных
 let profile;
+// Прогресс по темам: { t3: { seen: 'битовая маска в base64', ok: верных ответов, all: всего ответов } }.
+// Маска — по биту на вопрос: 2988 вопросов ≈ 700 символов, влезает в одно значение CloudStorage (4096).
+let progress = {};
 
 const TEST_SIZE = 10;
 // Пробная аккредитация. Цифры по правилам первичной аккредитации СПО — сверяй с fmza.ru, если правила поменяются.
@@ -110,17 +113,27 @@ async function showHome(p) {
   $('exam-title').textContent = exam ? exam.title : '?';
   const total = exam ? exam.topics.reduce((sum, t) => sum + t.questions.length, 0) : 0;
   const nTopics = exam ? exam.topics.length : 0;
+  const seenTotal = exam ? exam.topics.reduce((sum, t) => sum + topicStats(t).seen, 0) : 0;
   $('stats').textContent =
-    `${total} ${plural(total, ['вопрос', 'вопроса', 'вопросов'])} · ${nTopics} ${plural(nTopics, ['тема', 'темы', 'тем'])}`;
+    `${total} ${plural(total, ['вопрос', 'вопроса', 'вопросов'])} · ${nTopics} ${plural(nTopics, ['тема', 'темы', 'тем'])}` +
+    (seenTotal ? ` · пройдено ${seenTotal}` : '');
 
   const chosen = JSON.parse((await storage.get('topics')) || '[]');
   $('topics').innerHTML = (exam ? exam.topics : []).map((t, i) => {
     const errs = mistakeCount(t.id);
+    const st = topicStats(t);
+    const share = st.seen / t.questions.length;
+    const meta = st.seen
+      ? `${st.seen} / ${t.questions.length} · ${Math.round((st.ok / st.all) * 100)}% верно`
+      : `${t.questions.length} ${plural(t.questions.length, ['вопрос', 'вопроса', 'вопросов'])}`;
     return `
     <label class="topic">
       <span class="icon">${topicIcon(t.id)}</span>
-      <span class="title">${esc(t.title)}</span>
-      ${errs ? `<span class="errors mono">${errs} ${plural(errs, ['ошибка', 'ошибки', 'ошибок'])}</span>` : ''}
+      <span class="body">
+        <span class="title">${esc(t.title)}</span>
+        <span class="meta-line mono">${meta}${errs ? ` · <span class="errors">${errs} ${plural(errs, ['ошибка', 'ошибки', 'ошибок'])}</span>` : ''}</span>
+        ${st.seen ? `<span class="bar"><span style="width:${Math.max(2, share * 100)}%"></span></span>` : ''}
+      </span>
       <input type="checkbox" value="${t.id}" ${chosen.includes(t.id) ? 'checked' : ''} aria-label="${esc(t.title)}">
     </label>`;
   }).join('');
@@ -199,6 +212,43 @@ function startExam() {
   timerId = setInterval(tick, 1000);
 }
 
+// Битовая маска «какие вопросы темы уже встречались».
+function decodeBits(str, size) {
+  const bytes = new Uint8Array(Math.ceil(size / 8));
+  const raw = atob(str || '');
+  for (let i = 0; i < raw.length && i < bytes.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+const encodeBits = (bytes) => btoa(String.fromCharCode(...bytes));
+const countBits = (bytes) => bytes.reduce((sum, b) => {
+  let c = 0;
+  for (let x = b; x; x &= x - 1) c++;
+  return sum + c;
+}, 0);
+
+function topicStats(t) {
+  const p = progress[t.id] || { seen: '', ok: 0, all: 0 };
+  return { seen: countBits(decodeBits(p.seen, t.questions.length)), ok: p.ok, all: p.all };
+}
+
+// Отмечает ответ на вопрос (id вида «t7:79») в прогрессе темы.
+function track(id, ok) {
+  const [topicId, n] = id.split(':');
+  const topic = currentExam.topics.find((t) => t.id === topicId);
+  if (!topic) return;
+  const p = (progress[topicId] ||= { seen: '', ok: 0, all: 0 });
+  const bytes = decodeBits(p.seen, topic.questions.length);
+  bytes[Number(n) >> 3] |= 1 << (Number(n) & 7);
+  p.seen = encodeBits(bytes);
+  p.all++;
+  if (ok) p.ok++;
+}
+
+function saveProgress() {
+  storage.set('progress', JSON.stringify(progress)).catch((err) =>
+    alert('Не удалось сохранить прогресс: ' + err));
+}
+
 // Итог экзамена: считаем верные, обновляем список ошибок одним сохранением.
 function finishExam() {
   clearInterval(timerId);
@@ -206,9 +256,13 @@ function finishExam() {
     const ok = test.picks[k] === q.answer;
     test.results[k] = ok;
     if (ok) test.correct++;
+    // Неотвеченные (время вышло) портят счёт, но не идут ни в ошибки, ни в «пройдено».
+    if (test.picks[k] === undefined) return;
     mistakes = ok ? mistakes.filter((x) => x !== id) : [...new Set([...mistakes, id])];
+    track(id, ok);
   });
   saveMistakes();
+  saveProgress();
   showResult();
 }
 
@@ -292,6 +346,8 @@ function answer(btn) {
   }
   if (ok) test.correct++;
   test.results[test.i] = ok;
+  track(id, ok);
+  saveProgress();
   haptic(ok ? 'success' : 'error');
   renderStrip($('quiz-strip'));
 
@@ -399,7 +455,8 @@ function drawRing(correct, n) {
 function showResult() {
   const old = $('verdict');
   if (old) old.remove();
-  const n = test.items.length, wrong = n - test.correct;
+  const n = test.items.length;
+  const wrong = test.items.filter((_, k) => test.results[k] === false && (!test.exam || test.picks[k] !== undefined)).length;
   $('result-kind').textContent = test.exam ? 'Пробная аккредитация' : test.review ? 'Работа над ошибками' : 'Тест';
   $('score-label').textContent = `${plural(test.correct, ['верный ответ', 'верных ответа', 'верных ответов'])} из ${n}`;
   $('result-strip').classList.toggle('dense', test.exam);
@@ -491,6 +548,7 @@ async function start() {
   };
 
   mistakes = JSON.parse((await storage.get('mistakes')) || '[]');
+  progress = JSON.parse((await storage.get('progress')) || '{}');
   const saved = await storage.get('profile');
   if (saved) showHome(JSON.parse(saved));
   else show('register');
