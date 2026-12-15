@@ -55,6 +55,30 @@ function plural(n, [one, few, many]) {
   return many;
 }
 
+// Иконки тем (линейные, 24×24). shortcut: привязаны к id тем t1–t10; для новой темы добавь сюда строку, иначе будет точка.
+const TOPIC_ICONS = {
+  t1: '<path d="M8 3c0 5 8 5 8 9s-8 4-8 9"/><path d="M16 3c0 5-8 5-8 9s8 4 8 9"/><path d="M9 7h6M9 17h6"/>',
+  t2: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  t3: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+  t4: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M8 12h8M8 16h5"/>',
+  t5: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+  t6: '<path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6M9 14h6"/>',
+  t7: '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>',
+  t8: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
+  t9: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/>',
+  t10: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+};
+const topicIcon = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TOPIC_ICONS[id] || '<circle cx="12" cy="12" r="2"/>'}</svg>`;
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Лёгкая вибрация телефона в Telegram (в браузере ничего не делает).
+function haptic(kind) {
+  if (!inTelegram || !tg.isVersionAtLeast('6.1')) return;
+  if (kind === 'select') tg.HapticFeedback.selectionChanged();
+  else tg.HapticFeedback.notificationOccurred(kind); // 'success' или 'error'
+}
+
 const ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-label="верно"><polyline points="20 6 9 17 4 12"/></svg>';
 const ICON_BAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-label="неверно"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 
@@ -94,7 +118,7 @@ async function showHome(p) {
     const errs = mistakeCount(t.id);
     return `
     <label class="topic">
-      <span class="num mono">${String(i + 1).padStart(2, '0')}</span>
+      <span class="icon">${topicIcon(t.id)}</span>
       <span class="title">${esc(t.title)}</span>
       ${errs ? `<span class="errors mono">${errs} ${plural(errs, ['ошибка', 'ошибки', 'ошибок'])}</span>` : ''}
       <input type="checkbox" value="${t.id}" ${chosen.includes(t.id) ? 'checked' : ''} aria-label="${esc(t.title)}">
@@ -227,6 +251,11 @@ function renderStrip(el) {
 function showQuestion() {
   const { q } = test.items[test.i];
   $('progress').textContent = `${test.i + 1} / ${test.items.length}`;
+  if (!reduceMotion) {
+    $('quiz-body').animate(
+      [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }
   renderStrip($('quiz-strip'));
   $('question').textContent = q.text;
   // Варианты перемешиваются, но каждая кнопка помнит свой исходный номер (data-n).
@@ -243,6 +272,7 @@ function answer(btn) {
     // В экзамене ответ не показывается: только отмечаем выбор, его можно поменять до «Дальше».
     for (const b of $('options').children) b.classList.toggle('picked', b === btn);
     test.picks[test.i] = Number(btn.dataset.n);
+    haptic('select');
     $('next').disabled = false;
     renderStrip($('quiz-strip'));
     return;
@@ -262,6 +292,7 @@ function answer(btn) {
   }
   if (ok) test.correct++;
   test.results[test.i] = ok;
+  haptic(ok ? 'success' : 'error');
   renderStrip($('quiz-strip'));
 
   // Верный ответ убирает вопрос из ошибок, неверный — добавляет.
@@ -286,15 +317,40 @@ function examReview() {
   }).join('');
 }
 
+// Кольцо результата: заполняется до доли верных ответов, число «набегает» от 0.
+function drawRing(correct, n) {
+  const fill = $('ring-fill');
+  const len = 2 * Math.PI * 52;
+  const pass = correct / n >= EXAM_PASS;
+  fill.classList.toggle('pass', pass);
+  fill.classList.toggle('fail', !pass);
+  fill.style.strokeDasharray = len;
+  fill.style.transition = 'none';
+  fill.style.strokeDashoffset = len;
+  fill.getBoundingClientRect(); // применить начальное положение до анимации
+  fill.style.transition = '';
+  fill.style.strokeDashoffset = len * (1 - correct / n);
+
+  const t0 = performance.now(), dur = reduceMotion ? 0 : 900;
+  const step = (now) => {
+    const p = dur ? Math.min(1, (now - t0) / dur) : 1;
+    const eased = 1 - Math.pow(1 - p, 3);
+    $('score').innerHTML = `${Math.round(correct * eased)}<span>/${n}</span>`;
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function showResult() {
   const old = $('verdict');
   if (old) old.remove();
   const n = test.items.length, wrong = n - test.correct;
   $('result-kind').textContent = test.exam ? 'Пробная аккредитация' : test.review ? 'Работа над ошибками' : 'Тест';
-  $('score').innerHTML = `${test.correct}<span>/${n}</span>`;
   $('score-label').textContent = `${plural(test.correct, ['верный ответ', 'верных ответа', 'верных ответов'])} из ${n}`;
   $('result-strip').classList.toggle('dense', test.exam);
   renderStrip($('result-strip'));
+  // Деления появляются по очереди (за ~0,9 с на всю полоску).
+  [...$('result-strip').children].forEach((seg, k) => { seg.style.animationDelay = `${(k * 900) / n}ms`; });
   $('review-list').innerHTML = test.exam ? examReview() : '';
   $('result-note').textContent = wrong
     ? `${wrong} ${plural(wrong, ['ошибка сохранена', 'ошибки сохранены', 'ошибок сохранено'])}, ${wrong === 1 ? 'её' : 'их'} можно повторить в разделе «Ошибки»`
@@ -306,6 +362,8 @@ function showResult() {
       `<p class="verdict ${pass ? 'pass' : 'fail'}" id="verdict">${pct}% · ${pass ? 'Сдано' : 'Не сдано'}, нужно ${EXAM_PASS * 100}%</p>`);
   }
   show('result');
+  window.scrollTo(0, 0);
+  drawRing(test.correct, n); // после show: у скрытого экрана анимация не идёт
 }
 
 async function start() {
@@ -346,6 +404,7 @@ async function start() {
 
   // Выбор тем сохраняется сразу при каждом нажатии на галочку.
   $('topics').onchange = () => {
+    haptic('select');
     updateStudyButton();
     storage.set('topics', JSON.stringify(chosenTopics())).catch((err) =>
       alert('Не удалось сохранить выбор тем: ' + err));

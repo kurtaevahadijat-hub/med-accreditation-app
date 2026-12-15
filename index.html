@@ -99,7 +99,13 @@
       cursor: pointer; transition: border-color 150ms var(--ease);
     }
     .topic:has(input:checked) { border-color: var(--sky); box-shadow: inset 0 0 0 1px var(--sky); }
-    .topic .num { width: 20px; flex-shrink: 0; font-size: 13px; color: var(--muted); }
+    .topic .icon {
+      display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px;
+      border-radius: 10px; background: var(--raised); color: var(--text-2);
+      transition: background-color 150ms var(--ease), color 150ms var(--ease);
+    }
+    .topic .icon svg { width: 18px; height: 18px; }
+    .topic:has(input:checked) .icon { background: var(--sky); color: #0b0b0c; }
     .topic .title { flex: 1; line-height: 20px; }
     .topic .errors { flex-shrink: 0; font-size: 12px; color: var(--neg); }
     .topic input {
@@ -183,8 +189,27 @@
     #review-list h2 { margin-top: 32px; }
 
     /* Результат */
-    .score { margin: 32px 0 4px; font-size: 64px; line-height: 64px; font-weight: 500; letter-spacing: -0.03em; }
-    .score span { color: var(--muted); font-size: 32px; letter-spacing: 0; }
+    .score-row { display: flex; align-items: center; gap: 20px; margin-top: 24px; }
+    .score-row .hint, .score-row .verdict { margin: 0; }
+    .ring { position: relative; flex-shrink: 0; width: 120px; height: 120px; }
+    .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ring circle { fill: none; stroke-width: 10; }
+    .ring .track { stroke: var(--raised); }
+    .ring .fill { stroke-linecap: round; transition: stroke-dashoffset 900ms var(--ease); }
+    .ring .fill.pass { stroke: var(--pos); }
+    .ring .fill.fail { stroke: var(--neg); }
+    .score {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      margin: 0; font-size: 32px; line-height: 1; font-weight: 500;
+    }
+    .score span { color: var(--muted); font-size: 16px; margin-top: 10px; }
+    /* Деления полоски результата появляются по очереди */
+    #result .strip i { animation: seg-in 300ms var(--ease) both; }
+    @keyframes seg-in { from { opacity: 0; transform: translateY(4px); } }
+    @media (prefers-reduced-motion: reduce) {
+      #result .strip i { animation: none; }
+      .ring .fill { transition: none; }
+    }
     #result .strip { margin: 24px 0 16px; }
     #result .strip i { height: 12px; border-radius: 4px; }
     #result .btn { margin-top: 8px; }
@@ -256,8 +281,10 @@
       <span class="mono"><span id="progress"></span><span id="timer"></span></span>
     </div>
     <div class="strip" id="quiz-strip"></div>
-    <p class="question" id="question"></p>
-    <div id="options"></div>
+    <div id="quiz-body">
+      <p class="question" id="question"></p>
+      <div id="options"></div>
+    </div>
     <button id="next" class="btn primary" hidden>Дальше</button>
   </section>
 
@@ -265,8 +292,16 @@
   <section id="result" hidden>
     <p class="meta" id="result-kind"></p>
     <h1>Результат</h1>
-    <p class="score mono" id="score"></p>
-    <p class="hint" id="score-label"></p>
+    <div class="score-row">
+      <div class="ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="track" cx="60" cy="60" r="52"/>
+          <circle class="fill" id="ring-fill" cx="60" cy="60" r="52"/>
+        </svg>
+        <p class="score mono" id="score"></p>
+      </div>
+      <div><p class="hint" id="score-label"></p></div>
+    </div>
     <div class="strip" id="result-strip"></div>
     <p class="hint" id="result-note"></p>
     <div id="review-list"></div>
