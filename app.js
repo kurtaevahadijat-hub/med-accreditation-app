@@ -42,6 +42,7 @@ let profile;
 // Прогресс по темам: { t3: { seen: 'битовая маска в base64', ok: верных ответов, all: всего ответов } }.
 // Маска — по биту на вопрос: 2988 вопросов ≈ 700 символов, влезает в одно значение CloudStorage (4096).
 let progress = {};
+let flags = []; // id вопросов, где ответ из сборника вызывает сомнения
 
 const TEST_SIZE = 10;
 // Пробная аккредитация. Цифры по правилам первичной аккредитации СПО — сверяй с fmza.ru, если правила поменяются.
@@ -96,7 +97,7 @@ function ask(text) {
 }
 
 function show(screenId) {
-  for (const id of ['register', 'home', 'theory', 'quiz', 'result']) $(id).hidden = id !== screenId;
+  for (const id of ['register', 'home', 'theory', 'quiz', 'result', 'flagged']) $(id).hidden = id !== screenId;
 }
 
 function fillSelect(select, items, placeholder) {
@@ -139,6 +140,8 @@ async function showHome(p) {
   }).join('');
   $('review').textContent = mistakes.length ? `Ошибки · ${mistakes.length}` : 'Ошибки';
   $('review').disabled = mistakes.length === 0;
+  $('flags-link').hidden = flags.length === 0;
+  $('flags-link').textContent = `Отмеченные вопросы · ${flags.length}`;
   updateStudyButton();
   show('home');
 }
@@ -249,6 +252,33 @@ function saveProgress() {
     alert('Не удалось сохранить прогресс: ' + err));
 }
 
+// «Неверный ответ?»: отметить вопрос или снять отметку.
+function toggleFlag(id) {
+  flags = flags.includes(id) ? flags.filter((x) => x !== id) : [...flags, id];
+  haptic('select');
+  storage.set('flags', JSON.stringify(flags)).catch((err) =>
+    alert('Не удалось сохранить отметку: ' + err));
+}
+
+function paintFlag(btn, id) {
+  const on = flags.includes(id);
+  btn.classList.toggle('on', on);
+  btn.textContent = on ? 'Отмечено как сомнительный · убрать' : 'Неверный ответ?';
+}
+
+function showFlagged() {
+  const items = flags.map((id) => ({ id, q: findQuestion(id) })).filter((it) => it.q);
+  $('flagged-list').innerHTML = items.length === 0
+    ? '<p class="hint">Пока ничего не отмечено</p>'
+    : items.map(({ id, q }) => `<div class="review-item">
+      <p>${esc(q.text)}</p>
+      <div class="correct">В приложении верно: ${esc(q.options[q.answer])}</div>
+      <button class="link flag on" data-id="${id}">Убрать отметку</button>
+    </div>`).join('');
+  show('flagged');
+  window.scrollTo(0, 0);
+}
+
 // Итог экзамена: считаем верные, обновляем список ошибок одним сохранением.
 function finishExam() {
   clearInterval(timerId);
@@ -315,6 +345,7 @@ function showQuestion() {
   // Варианты перемешиваются, но каждая кнопка помнит свой исходный номер (data-n).
   $('options').innerHTML = shuffle(q.options.map((_, n) => n))
     .map((n) => `<button class="option" data-n="${n}"><span>${esc(q.options[n])}</span></button>`).join('');
+  $('flag').hidden = true;
   $('next').hidden = !test.exam; // в экзамене кнопка видна сразу, но активна после выбора
   $('next').disabled = test.exam;
   $('next').textContent = test.i + 1 < test.items.length ? 'Дальше' : 'Завершить';
@@ -357,18 +388,22 @@ function answer(btn) {
 
   $('next').textContent = test.i + 1 < test.items.length ? 'Дальше' : 'Результат';
   $('next').hidden = false;
+  $('flag').hidden = false;
+  paintFlag($('flag'), id);
 }
 
 // Разбор ошибок экзамена: вопрос, твой ответ, верный ответ.
 function examReview() {
   const wrong = test.items.filter((_, k) => !test.results[k]);
   if (wrong.length === 0) return '';
-  return '<h2>Разбор ошибок</h2>' + wrong.map(({ q }) => {
+  return '<h2>Разбор ошибок</h2>' + wrong.map(({ id, q }) => {
     const pick = test.picks[test.items.findIndex((it) => it.q === q)];
+    const on = flags.includes(id);
     return `<div class="review-item">
       <p>${esc(q.text)}</p>
       <div class="yours">Твой ответ: ${pick === undefined ? 'нет ответа' : esc(q.options[pick])}</div>
       <div class="correct">Верно: ${esc(q.options[q.answer])}</div>
+      <button class="link flag${on ? ' on' : ''}" data-id="${id}">${on ? 'Отмечено как сомнительный · убрать' : 'Неверный ответ?'}</button>
     </div>`;
   }).join('');
 }
@@ -529,6 +564,26 @@ async function start() {
   $('quiz-from-home').onclick = startTest;
   $('again').onclick = () => (test.exam ? startExam() : test.review ? startReview() : startTest());
   $('exam-start').onclick = startExam;
+  $('flag').onclick = () => {
+    const { id } = test.items[test.i];
+    toggleFlag(id);
+    paintFlag($('flag'), id);
+  };
+  // Кнопки в разборе экзамена.
+  $('review-list').onclick = (e) => {
+    const btn = e.target.closest('.flag');
+    if (!btn) return;
+    toggleFlag(btn.dataset.id);
+    paintFlag(btn, btn.dataset.id);
+  };
+  $('flags-link').onclick = showFlagged;
+  $('flagged-back').onclick = () => showHome(profile);
+  $('flagged-list').onclick = (e) => {
+    const btn = e.target.closest('.flag');
+    if (!btn) return;
+    toggleFlag(btn.dataset.id);
+    showFlagged();
+  };
   $('review').onclick = startReview;
   $('quit').onclick = async () => {
     if (test.exam && !(await ask('Закончить пробную аккредитацию? Результат не сохранится.'))) return;
@@ -549,6 +604,7 @@ async function start() {
 
   mistakes = JSON.parse((await storage.get('mistakes')) || '[]');
   progress = JSON.parse((await storage.get('progress')) || '{}');
+  flags = JSON.parse((await storage.get('flags')) || '[]');
   const saved = await storage.get('profile');
   if (saved) showHome(JSON.parse(saved));
   else show('register');

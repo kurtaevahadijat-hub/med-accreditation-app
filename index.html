@@ -192,6 +192,13 @@
     .review-item .correct { color: var(--pos); }
     #review-list h2 { margin-top: 32px; }
 
+    /* «Неверный ответ?» */
+    .links { display: flex; justify-content: space-between; gap: 16px; }
+    .link.flag { display: block; margin: 0 0 0 auto; color: var(--muted); font-weight: 400; font-size: 14px; }
+    .link.flag.on { color: var(--neg); }
+    .review-item .link.flag { margin-top: 4px; }
+    .review-item .link.flag:not(.on) { color: var(--muted); }
+
     /* Результат */
     .score-row { display: flex; align-items: center; gap: 20px; margin-top: 24px; }
     .score-row .hint, .score-row .verdict { margin: 0; }
@@ -263,7 +270,10 @@
 
     <div class="section-label"><span>Темы</span><span id="chosen-count"></span></div>
     <div id="topics"></div>
-    <button id="edit" class="link">Изменить профиль</button>
+    <div class="links">
+      <button id="edit" class="link">Изменить профиль</button>
+      <button id="flags-link" class="link" hidden></button>
+    </div>
 
     <div class="actions">
       <button id="quiz-from-home" class="btn primary" disabled>Пройти тест</button>
@@ -293,6 +303,7 @@
       <p class="question" id="question"></p>
       <div id="options"></div>
     </div>
+    <button id="flag" class="link flag" hidden></button>
     <button id="next" class="btn primary" hidden>Дальше</button>
   </section>
 
@@ -316,6 +327,14 @@
     <div id="review-list"></div>
     <button id="again" class="btn primary">Ещё тест</button>
     <button id="result-home" class="btn secondary">К темам</button>
+  </section>
+
+  <!-- Экран 6: вопросы, где ответ вызывает сомнения -->
+  <section id="flagged" hidden>
+    <button id="flagged-back" class="link">← К темам</button>
+    <h1>Отмеченные вопросы</h1>
+    <p class="lead">Сверь ответы с учебником или с fmza.ru</p>
+    <div id="flagged-list"></div>
   </section>
 
   <script src="app.js"></script>
