@@ -199,6 +199,19 @@
     .review-item .link.flag { margin-top: 4px; }
     .review-item .link.flag:not(.on) { color: var(--muted); }
 
+    /* Поиск */
+    .search-open, .search-input {
+      display: flex; align-items: center; gap: 10px; width: 100%; height: 48px; padding: 0 16px;
+      font: inherit; text-align: left; color: var(--muted);
+      background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    }
+    .search-open { margin-top: 12px; }
+    .search-open svg { width: 18px; height: 18px; flex-shrink: 0; }
+    .search-input { color: var(--text); margin: 8px 0 0; -webkit-appearance: none; appearance: none; }
+    .search-input::placeholder { color: var(--muted); }
+    mark { background: rgba(135, 206, 235, 0.45); color: inherit; border-radius: 2px; }
+    .review-item .topic-name { margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--muted); }
+
     /* Результат */
     .score-row { display: flex; align-items: center; gap: 20px; margin-top: 24px; }
     .score-row .hint, .score-row .verdict { margin: 0; }
@@ -246,10 +259,6 @@
       <label for="exam">Экзамен</label>
       <div class="select"><select id="exam" required></select></div>
     </div>
-    <div class="field">
-      <label for="course">Курс</label>
-      <div class="select"><select id="course" required><option value="">Выбери курс</option></select></div>
-    </div>
 
     <button type="submit" class="btn primary">Сохранить</button>
   </form>
@@ -267,6 +276,11 @@
       </div>
       <button id="exam-start" class="btn secondary">Начать</button>
     </div>
+
+    <button id="search-open" class="search-open">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      Поиск по вопросам
+    </button>
 
     <div class="section-label"><span>Темы</span><span id="chosen-count"></span></div>
     <div id="topics"></div>
@@ -335,6 +349,14 @@
     <h1>Отмеченные вопросы</h1>
     <p class="lead">Сверь ответы с учебником или с fmza.ru</p>
     <div id="flagged-list"></div>
+  </section>
+
+  <!-- Экран 7: поиск по вопросам -->
+  <section id="search" hidden>
+    <button id="search-back" class="link">← К темам</button>
+    <input id="search-input" class="search-input" type="search" placeholder="Например, инсулин" autocomplete="off" enterkeyhint="search" aria-label="Поиск по вопросам">
+    <p class="hint" id="search-hint">Ищет в вопросах и правильных ответах</p>
+    <div id="search-results"></div>
   </section>
 
   <script src="app.js"></script>

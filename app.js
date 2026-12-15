@@ -97,7 +97,7 @@ function ask(text) {
 }
 
 function show(screenId) {
-  for (const id of ['register', 'home', 'theory', 'quiz', 'result', 'flagged']) $(id).hidden = id !== screenId;
+  for (const id of ['register', 'home', 'theory', 'quiz', 'result', 'flagged', 'search']) $(id).hidden = id !== screenId;
 }
 
 function fillSelect(select, items, placeholder) {
@@ -110,7 +110,7 @@ async function showHome(p) {
   const spec = content.specialties.find((s) => s.id === p.specialty);
   const exam = spec && spec.exams.find((e) => e.id === p.exam);
   currentExam = exam;
-  $('summary').textContent = `${spec ? spec.title : '?'} · ${p.course} курс`;
+  $('summary').textContent = spec ? spec.title : '?';
   $('exam-title').textContent = exam ? exam.title : '?';
   const total = exam ? exam.topics.reduce((sum, t) => sum + t.questions.length, 0) : 0;
   const nTopics = exam ? exam.topics.length : 0;
@@ -277,6 +277,55 @@ function showFlagged() {
     </div>`).join('');
   show('flagged');
   window.scrollTo(0, 0);
+}
+
+// Поиск: без учёта регистра и разницы «е/ё».
+const norm = (s) => s.toLowerCase().replace(/ё/g, 'е');
+const SEARCH_LIMIT = 50;
+let searchIndex, searchIndexExam;
+
+// Подсвечивает найденное. Если после приведения длина строки изменилась, просто выводим текст без подсветки.
+function highlight(text, query) {
+  const low = norm(text);
+  if (low.length !== text.length) return esc(text);
+  let html = '', from = 0, at;
+  while ((at = low.indexOf(query, from)) !== -1) {
+    html += esc(text.slice(from, at)) + '<mark>' + esc(text.slice(at, at + query.length)) + '</mark>';
+    from = at + query.length;
+  }
+  return html + esc(text.slice(from));
+}
+
+function runSearch() {
+  const query = norm($('search-input').value.trim());
+  if (query.length < 2) {
+    $('search-hint').textContent = 'Ищет в вопросах и правильных ответах';
+    $('search-results').innerHTML = '';
+    return;
+  }
+  const found = searchIndex.filter((it) => it.hay.includes(query));
+  $('search-hint').textContent = found.length === 0 ? 'Ничего не найдено'
+    : `${found.length} ${plural(found.length, ['вопрос', 'вопроса', 'вопросов'])}` +
+      (found.length > SEARCH_LIMIT ? `, показаны первые ${SEARCH_LIMIT}` : '');
+  $('search-results').innerHTML = found.slice(0, SEARCH_LIMIT).map(({ t, q }) => `
+    <div class="review-item">
+      <p>${highlight(q.text, query)}</p>
+      <div class="correct">Верно: ${highlight(q.options[q.answer], query)}</div>
+      <div class="topic-name">${esc(t.title)}</div>
+    </div>`).join('');
+}
+
+function showSearch() {
+  if (searchIndexExam !== currentExam) {
+    searchIndexExam = currentExam;
+    searchIndex = currentExam.topics.flatMap((t) => t.questions.map((q) => ({
+      t, q, hay: norm(q.text + '\n' + q.options[q.answer]),
+    })));
+  }
+  show('search');
+  window.scrollTo(0, 0);
+  $('search-input').focus();
+  runSearch();
 }
 
 // Итог экзамена: считаем верные, обновляем список ошибок одним сохранением.
@@ -523,15 +572,12 @@ async function start() {
     fillSelect($('exam'), spec ? spec.exams : [], 'Выбери экзамен');
   };
   $('exam').innerHTML = '<option value="">Сначала специальность</option>';
-  $('course').innerHTML += content.courses
-    .map((c) => `<option value="${c}">${c} курс</option>`).join('');
 
   $('register').onsubmit = async (e) => {
     e.preventDefault(); // не перезагружать страницу
     const profile = {
       specialty: $('specialty').value,
       exam: $('exam').value,
-      course: Number($('course').value),
     };
     try {
       await storage.set('profile', JSON.stringify(profile));
@@ -546,7 +592,6 @@ async function start() {
     $('specialty').value = profile.specialty;
     $('specialty').onchange();
     $('exam').value = profile.exam;
-    $('course').value = profile.course;
     show('register');
   };
 
@@ -577,6 +622,9 @@ async function start() {
     paintFlag(btn, btn.dataset.id);
   };
   $('flags-link').onclick = showFlagged;
+  $('search-open').onclick = showSearch;
+  $('search-back').onclick = () => showHome(profile);
+  $('search-input').oninput = runSearch;
   $('flagged-back').onclick = () => showHome(profile);
   $('flagged-list').onclick = (e) => {
     const btn = e.target.closest('.flag');
