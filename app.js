@@ -41,6 +41,11 @@ let test;          // текущий тест: вопросы, номер тек
 let profile;
 
 const TEST_SIZE = 10;
+// Пробная аккредитация. Цифры по правилам первичной аккредитации СПО — сверяй с fmza.ru, если правила поменяются.
+const EXAM_SIZE = 60;
+const EXAM_MINUTES = 60;
+const EXAM_PASS = 0.7;
+let timerId;
 
 // Русские окончания: plural(5, ['вопрос', 'вопроса', 'вопросов']) → «вопросов».
 function plural(n, [one, few, many]) {
@@ -56,6 +61,12 @@ const ICON_BAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 // Защищает от того, что знаки < > в тексте (например «<37 °C») сломают страницу.
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Вопрос «да/нет»: в Telegram — его собственное окно, в браузере — обычное.
+function ask(text) {
+  if (inTelegram && tg.isVersionAtLeast('6.2')) return new Promise((ok) => tg.showConfirm(text, ok));
+  return Promise.resolve(confirm(text));
+}
 
 function show(screenId) {
   for (const id of ['register', 'home', 'theory', 'quiz', 'result']) $(id).hidden = id !== screenId;
@@ -144,7 +155,43 @@ function findQuestion(id) {
 function startReview() {
   const pool = mistakes.map((id) => ({ id, q: findQuestion(id) })).filter((it) => it.q);
   if (pool.length === 0) return alert('Ошибок нет');
-  runTest(pool, true);
+  runTest(pool, { review: true });
+}
+
+function startExam() {
+  const pool = currentExam.topics
+    .flatMap((t) => t.questions.map((q, n) => ({ id: `${t.id}:${n}`, q })));
+  runTest(pool, { exam: true });
+  const deadline = Date.now() + EXAM_MINUTES * 60 * 1000;
+  clearInterval(timerId);
+  const tick = () => {
+    const left = Math.max(0, deadline - Date.now());
+    const m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
+    $('timer').textContent = ` · ${m}:${String(sec).padStart(2, '0')}`;
+    $('timer').classList.toggle('low', left < 5 * 60 * 1000);
+    if (left === 0) finishExam(); // время вышло — неотвеченные считаются ошибками
+  };
+  tick();
+  timerId = setInterval(tick, 1000);
+}
+
+// Итог экзамена: считаем верные, обновляем список ошибок одним сохранением.
+function finishExam() {
+  clearInterval(timerId);
+  test.items.forEach(({ id, q }, k) => {
+    const ok = test.picks[k] === q.answer;
+    test.results[k] = ok;
+    if (ok) test.correct++;
+    mistakes = ok ? mistakes.filter((x) => x !== id) : [...new Set([...mistakes, id])];
+  });
+  saveMistakes();
+  showResult();
+}
+
+function saveMistakes() {
+  // shortcut: в CloudStorage одно значение до 4096 символов (~400 ошибок); если упрёмся — делить на несколько ключей.
+  storage.set('mistakes', JSON.stringify(mistakes)).catch((err) =>
+    alert('Не удалось сохранить ошибки: ' + err));
 }
 
 function startTest() {
@@ -156,8 +203,13 @@ function startTest() {
   runTest(pool);
 }
 
-function runTest(pool, review = false) {
-  test = { items: shuffle(pool).slice(0, TEST_SIZE), i: 0, correct: 0, results: [], review };
+function runTest(pool, { review = false, exam = false } = {}) {
+  test = {
+    items: shuffle(pool).slice(0, exam ? EXAM_SIZE : TEST_SIZE),
+    i: 0, correct: 0, results: [], picks: [], review, exam,
+  };
+  $('timer').textContent = '';
+  $('quiz-strip').classList.toggle('dense', exam);
   showQuestion();
   show('quiz');
 }
@@ -166,7 +218,8 @@ function runTest(pool, review = false) {
 function renderStrip(el) {
   el.innerHTML = test.items.map((_, k) => {
     const r = test.results[k];
-    const cls = r === true ? 'ok' : r === false ? 'bad' : k === test.i ? 'now' : '';
+    const cls = r === true ? 'ok' : r === false ? 'bad'
+      : k === test.i ? 'now' : test.picks[k] !== undefined ? 'done' : '';
     return `<i class="${cls}"></i>`;
   }).join('');
 }
@@ -179,11 +232,21 @@ function showQuestion() {
   // Варианты перемешиваются, но каждая кнопка помнит свой исходный номер (data-n).
   $('options').innerHTML = shuffle(q.options.map((_, n) => n))
     .map((n) => `<button class="option" data-n="${n}"><span>${esc(q.options[n])}</span></button>`).join('');
-  $('next').hidden = true;
+  $('next').hidden = !test.exam; // в экзамене кнопка видна сразу, но активна после выбора
+  $('next').disabled = test.exam;
+  $('next').textContent = test.i + 1 < test.items.length ? 'Дальше' : 'Завершить';
   window.scrollTo(0, 0);
 }
 
 function answer(btn) {
+  if (test.exam) {
+    // В экзамене ответ не показывается: только отмечаем выбор, его можно поменять до «Дальше».
+    for (const b of $('options').children) b.classList.toggle('picked', b === btn);
+    test.picks[test.i] = Number(btn.dataset.n);
+    $('next').disabled = false;
+    renderStrip($('quiz-strip'));
+    return;
+  }
   const { id, q } = test.items[test.i];
   const ok = Number(btn.dataset.n) === q.answer;
   for (const b of $('options').children) {
@@ -203,23 +266,45 @@ function answer(btn) {
 
   // Верный ответ убирает вопрос из ошибок, неверный — добавляет.
   mistakes = ok ? mistakes.filter((x) => x !== id) : [...new Set([...mistakes, id])];
-  // shortcut: в CloudStorage одно значение до 4096 символов (~400 ошибок); если упрёмся — делить на несколько ключей.
-  storage.set('mistakes', JSON.stringify(mistakes)).catch((err) =>
-    alert('Не удалось сохранить ошибку: ' + err));
+  saveMistakes();
 
   $('next').textContent = test.i + 1 < test.items.length ? 'Дальше' : 'Результат';
   $('next').hidden = false;
 }
 
+// Разбор ошибок экзамена: вопрос, твой ответ, верный ответ.
+function examReview() {
+  const wrong = test.items.filter((_, k) => !test.results[k]);
+  if (wrong.length === 0) return '';
+  return '<h2>Разбор ошибок</h2>' + wrong.map(({ q }) => {
+    const pick = test.picks[test.items.findIndex((it) => it.q === q)];
+    return `<div class="review-item">
+      <p>${esc(q.text)}</p>
+      <div class="yours">Твой ответ: ${pick === undefined ? 'нет ответа' : esc(q.options[pick])}</div>
+      <div class="correct">Верно: ${esc(q.options[q.answer])}</div>
+    </div>`;
+  }).join('');
+}
+
 function showResult() {
+  const old = $('verdict');
+  if (old) old.remove();
   const n = test.items.length, wrong = n - test.correct;
-  $('result-kind').textContent = test.review ? 'Работа над ошибками' : 'Тест';
+  $('result-kind').textContent = test.exam ? 'Пробная аккредитация' : test.review ? 'Работа над ошибками' : 'Тест';
   $('score').innerHTML = `${test.correct}<span>/${n}</span>`;
   $('score-label').textContent = `${plural(test.correct, ['верный ответ', 'верных ответа', 'верных ответов'])} из ${n}`;
+  $('result-strip').classList.toggle('dense', test.exam);
   renderStrip($('result-strip'));
+  $('review-list').innerHTML = test.exam ? examReview() : '';
   $('result-note').textContent = wrong
     ? `${wrong} ${plural(wrong, ['ошибка сохранена', 'ошибки сохранены', 'ошибок сохранено'])}, ${wrong === 1 ? 'её' : 'их'} можно повторить в разделе «Ошибки»`
     : 'Без ошибок';
+  if (test.exam) {
+    const pct = Math.round((test.correct / n) * 100);
+    const pass = test.correct / n >= EXAM_PASS;
+    $('score-label').insertAdjacentHTML('afterend',
+      `<p class="verdict ${pass ? 'pass' : 'fail'}" id="verdict">${pct}% · ${pass ? 'Сдано' : 'Не сдано'}, нужно ${EXAM_PASS * 100}%</p>`);
+  }
   show('result');
 }
 
@@ -270,9 +355,14 @@ async function start() {
   $('back').onclick = () => showHome(profile);
   $('to-tests').onclick = startTest;
   $('quiz-from-home').onclick = startTest;
-  $('again').onclick = () => (test.review ? startReview() : startTest());
+  $('again').onclick = () => (test.exam ? startExam() : test.review ? startReview() : startTest());
+  $('exam-start').onclick = startExam;
   $('review').onclick = startReview;
-  $('quit').onclick = () => showHome(profile);
+  $('quit').onclick = async () => {
+    if (test.exam && !(await ask('Закончить пробную аккредитацию? Результат не сохранится.'))) return;
+    clearInterval(timerId);
+    showHome(profile);
+  };
   $('result-home').onclick = () => showHome(profile);
   $('options').onclick = (e) => {
     const btn = e.target.closest('.option');
@@ -281,6 +371,7 @@ async function start() {
   $('next').onclick = () => {
     test.i++;
     if (test.i < test.items.length) showQuestion();
+    else if (test.exam) finishExam();
     else showResult();
   };
 

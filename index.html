@@ -155,6 +155,33 @@
     .option.wrong svg { color: var(--neg); }
     #next { margin-top: 16px; }
 
+    /* Пробная аккредитация */
+    .exam-card {
+      display: flex; align-items: center; gap: 16px; margin-top: 24px; padding: 16px;
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      box-shadow: inset 3px 0 0 var(--sky);
+    }
+    .exam-card div { flex: 1; }
+    .exam-card b { font-weight: 500; }
+    .exam-card p { margin: 4px 0 0; font-size: 13px; }
+    .exam-card .btn { width: auto; height: 40px; flex-shrink: 0; }
+    .option.picked { border-color: var(--sky); box-shadow: inset 0 0 0 1px var(--sky); }
+    .strip.dense { gap: 2px; }
+    .strip i.done { background: var(--muted); }
+    #timer.low { color: var(--neg); }
+    .verdict { font-weight: 500; margin: 8px 0 0; }
+    .verdict.pass { color: var(--pos); }
+    .verdict.fail { color: var(--neg); }
+    .review-item {
+      padding: 16px; margin-top: 8px; border-radius: 12px;
+      background: var(--card); border: 1px solid var(--line);
+    }
+    .review-item p { margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 500; }
+    .review-item div { font-size: 14px; line-height: 20px; }
+    .review-item .yours { color: var(--neg); }
+    .review-item .correct { color: var(--pos); }
+    #review-list h2 { margin-top: 32px; }
+
     /* Результат */
     .score { margin: 32px 0 4px; font-size: 64px; line-height: 64px; font-weight: 500; letter-spacing: -0.03em; }
     .score span { color: var(--muted); font-size: 32px; letter-spacing: 0; }
@@ -193,6 +220,14 @@
     <h1 id="exam-title"></h1>
     <p class="stats mono" id="stats"></p>
 
+    <div class="exam-card">
+      <div>
+        <b>Пробная аккредитация</b>
+        <p class="hint">60 вопросов из всех тем · 60 минут · ответы видны только в конце</p>
+      </div>
+      <button id="exam-start" class="btn secondary">Начать</button>
+    </div>
+
     <div class="section-label"><span>Темы</span><span id="chosen-count"></span></div>
     <div id="topics"></div>
     <button id="edit" class="link">Изменить профиль</button>
@@ -218,7 +253,7 @@
   <section id="quiz" hidden>
     <div class="quiz-top">
       <button id="quit" class="link">← Закончить</button>
-      <span class="mono" id="progress"></span>
+      <span class="mono"><span id="progress"></span><span id="timer"></span></span>
     </div>
     <div class="strip" id="quiz-strip"></div>
     <p class="question" id="question"></p>
@@ -234,6 +269,7 @@
     <p class="hint" id="score-label"></p>
     <div class="strip" id="result-strip"></div>
     <p class="hint" id="result-note"></p>
+    <div id="review-list"></div>
     <button id="again" class="btn primary">Ещё тест</button>
     <button id="result-home" class="btn secondary">К темам</button>
   </section>
