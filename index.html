@@ -211,6 +211,10 @@
       .ring .fill { transition: none; }
     }
     #result .strip { margin: 24px 0 16px; }
+    #reaction { font-size: 28px; line-height: 34px; }
+    /* Конфетти из «делений полоски» — разлетаются от кольца при хорошем результате */
+    .confetti { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+    .confetti i { position: absolute; width: 10px; height: 4px; border-radius: 2px; margin: -2px 0 0 -5px; }
     #result .strip i { height: 12px; border-radius: 4px; }
     #result .btn { margin-top: 8px; }
     #result .btn.primary { margin-top: 32px; }
@@ -291,7 +295,8 @@
   <!-- Экран 5: результат теста -->
   <section id="result" hidden>
     <p class="meta" id="result-kind"></p>
-    <h1>Результат</h1>
+    <h1 id="reaction">Результат</h1>
+    <p class="lead" id="reaction-sub"></p>
     <div class="score-row">
       <div class="ring">
         <svg viewBox="0 0 120 120" aria-hidden="true">

@@ -76,7 +76,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function haptic(kind) {
   if (!inTelegram || !tg.isVersionAtLeast('6.1')) return;
   if (kind === 'select') tg.HapticFeedback.selectionChanged();
-  else tg.HapticFeedback.notificationOccurred(kind); // 'success' или 'error'
+  else tg.HapticFeedback.notificationOccurred(kind); // 'success', 'warning' или 'error'
 }
 
 const ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-label="верно"><polyline points="20 6 9 17 4 12"/></svg>';
@@ -317,6 +317,61 @@ function examReview() {
   }).join('');
 }
 
+// Реакция на результат: заголовок, подпись, эффект и вибрация. Пороги — доля верных ответов.
+const REACTIONS = [
+  { min: 1, title: 'Идеально', sub: 'Ни одной ошибки. Так и на аккредитации', effect: 'confetti', haptic: 'success' },
+  { min: 0.9, title: 'Молодец', sub: 'Почти без ошибок, осталось чуть-чуть', effect: 'confetti', haptic: 'success' },
+  { min: 0.7, title: 'Неплохо', sub: 'Проходной есть, но ошибки разбери', effect: 'pop', haptic: 'success' },
+  { min: 0.5, title: 'Слабовато', sub: 'До проходных 70% не хватает', effect: 'pop', haptic: 'warning' },
+  { min: 0.3, title: 'Это ужасно', sub: 'Открывай учебник и повтори ошибки', effect: 'shake', haptic: 'error' },
+  { min: 0, title: 'Ты реально тупой?', sub: 'Шучу. Но учебник нужен срочно', effect: 'shake', haptic: 'error' },
+];
+
+function showReaction(correct, n) {
+  const r = REACTIONS.find((x) => correct / n >= x.min);
+  $('reaction').textContent = r.title;
+  $('reaction-sub').textContent = r.sub;
+  const delay = reduceMotion ? 0 : 900; // ждём, пока заполнится кольцо
+  const texts = [$('reaction'), $('reaction-sub')];
+  if (!reduceMotion) texts.forEach((el) => { el.style.opacity = 0; }); // прячем до конца кольца
+  setTimeout(() => {
+    haptic(r.haptic);
+    if (reduceMotion) return;
+    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    texts.forEach((el, k) => {
+      el.style.opacity = '';
+      el.animate([{ opacity: 0, transform: 'scale(0.92)' }, { opacity: 1, transform: 'none' }],
+        { duration: 400, delay: k * 120, easing: ease, fill: 'backwards' });
+    });
+    if (r.effect === 'confetti') confetti();
+    if (r.effect === 'shake') {
+      document.querySelector('.ring').animate(
+        [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' },
+          { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }],
+        { duration: 400, easing: 'ease-out' });
+    }
+  }, delay);
+}
+
+function confetti() {
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  document.querySelector('.ring').append(box);
+  const colors = ['var(--sky)', 'var(--pos)', 'var(--ink)'];
+  for (let k = 0; k < 28; k++) {
+    const piece = document.createElement('i');
+    piece.style.background = colors[k % colors.length];
+    box.append(piece);
+    const angle = Math.random() * Math.PI * 2, dist = 70 + Math.random() * 110;
+    const x = Math.cos(angle) * dist, y = Math.sin(angle) * dist;
+    piece.animate([
+      { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+      { transform: `translate(${x}px, ${y + 40}px) rotate(${Math.random() * 540 - 270}deg)`, opacity: 0 },
+    ], { duration: 900 + Math.random() * 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+  }
+  setTimeout(() => box.remove(), 1600);
+}
+
 // Кольцо результата: заполняется до доли верных ответов, число «набегает» от 0.
 function drawRing(correct, n) {
   const fill = $('ring-fill');
@@ -364,6 +419,7 @@ function showResult() {
   show('result');
   window.scrollTo(0, 0);
   drawRing(test.correct, n); // после show: у скрытого экрана анимация не идёт
+  showReaction(test.correct, n);
 }
 
 async function start() {
